@@ -1,0 +1,1881 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Editor de Texto Compartilhado - VSCode</title>
+    <link rel="stylesheet" href="https://cdn.quilljs.com/1.3.6/quill.snow.css">
+            <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        /* --- Find and Replace Styles --- */
+        #find-replace-bar {
+            display: none; /* Controlled by JS */
+            padding: 8px 15px;
+            border-bottom: 1px solid #3c3c3c;
+            background-color: #333333;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 5px;
+        }
+
+        #find-input, #replace-input {
+            flex-grow: 1;
+            min-width: 100px;
+            padding: 4px;
+            background-color: #3c3c3c;
+            border: 1px solid #3c3c3c;
+            border-radius: 2px;
+            color: white;
+            font-size: 12px;
+        }
+
+        #find-input:focus, #replace-input:focus {
+            outline: none;
+            border-color: #0e639c;
+        }
+
+        /* --- End Find and Replace Styles --- */
+
+        .ql-find_replace:hover{
+            color: #0066cc !important;
+        }
+
+        .search-container {
+            padding: 10px 15px 5px 15px; /* Padding similar to .header, but less bottom */
+            border-bottom: 1px solid #3c3c3c; /* Separator line */
+        }
+        #file-search {
+            width: 100%;
+            padding: 6px 8px; /* Smaller padding */
+            background-color: #3c3c3c;
+            border: 1px solid #3c3c3c;
+            border-radius: 3px; /* Slightly rounded corners */
+            color: white;
+            font-size: 13px; /* Slightly smaller font */
+        }
+        #file-search:focus {
+            outline: none;
+            border-color: #0e639c;
+        }
+        #file-search::placeholder {
+            color: #888; /* Placeholder text color */
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #1e1e1e;
+            color: #d4d4d4;
+            height: 100vh;
+            /* overflow: hidden; */ /* Removed to allow body scrolling if needed, though flex layout should handle it */
+        }
+        .screen {
+            width: 100%;
+            height: 100vh;
+        }
+        .hidden {
+            display: none !important;
+        }
+        /* Login Screen */
+        #login-screen {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background-color: #1e1e1e;
+        }
+        .login-container {
+            background-color: #333333;
+            padding: 40px;
+            border-radius: 8px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5);
+            text-align: center;
+            width: 100%;
+            max-width: 400px;
+        }
+        .login-container h1 {
+            color: #cccccc;
+            margin-bottom: 10px;
+            font-size: 24px;
+        }
+        .login-container p {
+            color: #999999;
+            margin-bottom: 30px;
+            font-size: 14px;
+        }
+        #username-input {
+            width: 100%;
+            padding: 12px;
+            background-color: #3c3c3c;
+            border: 1px solid #3c3c3c;
+            border-radius: 4px;
+            color: white;
+            margin-bottom: 20px;
+            font-size: 16px;
+        }
+        #username-input:focus {
+            outline: none;
+            border-color: #0e639c;
+        }
+        .btn {
+            background-color: #0e639c;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: background-color 0.2s;
+            width: 100%;
+        }
+        .btn:hover {
+            background-color: #1177bb;
+        }
+        .btn:disabled {
+            background-color: #666;
+            cursor: not-allowed;
+        }
+        .btn.danger {
+            background-color: #d16969;
+        }
+        .btn.danger:hover {
+            background-color: #e57373;
+        }
+        .error-message {
+            color: #f48771;
+            margin-top: 15px;
+            min-height: 20px;
+        }
+        /* Main Editor */
+        .container {
+            display: flex;
+            height: 100vh;
+            /* overflow: hidden; */ /* Removed, let children handle overflow */
+        }
+        .sidebar {
+            width: 250px;
+            background-color: #333333;
+            border-right: 1px solid #3c3c3c;
+            display: flex;
+            flex-direction: column;
+            /* overflow: hidden; */ /* Removed, let children handle overflow */
+        }
+        .header {
+            padding: 15px;
+            border-bottom: 1px solid #3c3c3c;
+        }
+        .header h2 {
+            font-size: 14px;
+            font-weight: 600;
+            text-transform: uppercase;
+            margin-bottom: 15px;
+            color: #cccccc;
+        }
+        .file-list {
+            flex: 1;
+            overflow-y: auto; /* Allow scrolling */
+            padding: 10px 0;
+        }
+        .file-item {
+            padding: 8px 15px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            transition: background-color 0.2s;
+            position: relative;
+        }
+        .file-item:hover {
+            background-color: #2a2d2e;
+        }
+        .file-item.active {
+            background-color: #094771;
+        }
+        .file-icon {
+            margin-right: 8px;
+            color: #c586c0;
+        }
+        .file-actions {
+            position: absolute;
+            right: 10px;
+            display: none;
+            gap: 5px;
+        }
+        .file-item:hover .file-actions {
+            display: flex;
+        }
+        .file-action-btn {
+            background: none;
+            border: none;
+            color: #cccccc;
+            cursor: pointer;
+            font-size: 12px;
+            padding: 2px 4px;
+            border-radius: 2px;
+        }
+        .file-action-btn:hover {
+            background-color: #3c3c3c;
+        }
+        .users-section {
+            border-top: 1px solid #3c3c3c;
+            padding: 15px;
+        }
+        .users-section h2 {
+            font-size: 14px;
+            font-weight: 600;
+            text-transform: uppercase;
+            margin-bottom: 10px;
+            color: #cccccc;
+        }
+        .user-list {
+            max-height: 200px;
+            overflow-y: auto; /* Allow scrolling */
+        }
+        .user-item {
+            padding: 5px 0;
+            font-size: 13px;
+            display: flex;
+            align-items: center;
+            position: relative; /* For absolute positioning of ban button */
+        }
+        .user-status {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background-color: #4ec9b0;
+            margin-right: 8px;
+        }
+        .user-file {
+            color: #999999;
+            font-size: 12px;
+            margin-left: 5px;
+        }
+        .editor-container {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            /* overflow: hidden; */ /* Removed, let children handle overflow */
+        }
+        .editor-header {
+            padding: 10px 15px;
+            background-color: #333333;
+            border-bottom: 1px solid #3c3c3c;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap; /* Allow items to wrap if needed */
+            gap: 5px; /* Add some space between wrapped items */
+        }
+        #current-file {
+            font-size: 13px;
+            color: #cccccc;
+            /* Truncate long filenames */
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            max-width: 50%; /* Adjust based on other header content */
+        }
+        .status-bar {
+            font-size: 12px;
+            color: #888888;
+            display: flex;
+            gap: 15px;
+            flex-shrink: 0; /* Prevent status bar from shrinking too much */
+        }
+        #username-display {
+            color: #4ec9b0;
+            max-width: 20vw; /* Limit username display width */
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .role-display {
+             margin-left: 10px;
+             font-size: 12px;
+        }
+        .editor {
+            flex: 1;
+            position: relative;
+            display: flex; /* Crucial for flex-based height */
+            flex-direction: column; /* Stack children vertically */
+            overflow: hidden; /* Contain potential overflow */
+        }
+        /* --- CRITICAL CHANGES FOR SCROLLING --- */
+        /* Adjust Quill editor structure for flex and scrolling */
+        .ql-container {
+            flex: 1; /* Allow Quill container to grow and fill available space */
+            display: flex; /* Make container a flexbox */
+            flex-direction: column; /* Stack toolbar and editor vertically */
+            border: none;
+            overflow: hidden; /* Contain its children */
+            /* height: auto;  Not needed with flex */
+        }
+        .ql-toolbar {
+            border: none;
+            border-bottom: 1px solid #3c3c3c;
+            background-color: #333333;
+            /* flex-shrink: 0; */ /* Optional: Prevent toolbar from shrinking */
+        }
+        /* Ensure the main Quill editing area can scroll */
+        .ql-editor {
+            flex: 1; /* Allow editor to grow and fill remaining space */
+            overflow-y: auto; /* Enable vertical scrolling */
+            padding: 20px; /* Match Quill's default padding or adjust */
+            outline: none; /* Remove default focus outline if it causes issues */
+            /* height: auto;  Not needed with flex */
+        }
+        /* --- END CRITICAL CHANGES --- */
+
+        /* YouTube video styling - FIXED: Only target embedded videos, not toolbar buttons */
+        .ql-editor iframe[src*="youtube.com/embed"] {
+            width: 100% !important;
+            max-width: 480px !important;
+            height: 270px !important;
+            outline: none;
+            border: none;
+        }
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.7);
+            z-index: 1000;
+            justify-content: center;
+            align-items: center;
+        }
+        .modal-content {
+            background-color: #333333;
+            padding: 25px;
+            border-radius: 4px;
+            width: 400px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+            margin: 20px auto; /* Center modals */
+        }
+        .modal-content h3 {
+            margin-bottom: 20px;
+            color: #cccccc;
+        }
+        #filename-input, #new-filename-input, #youtube-url-input {
+            width: 100%;
+            padding: 10px;
+            background-color: #3c3c3c;
+            border: 1px solid #3c3c3c;
+            border-radius: 2px;
+            color: white;
+            margin-bottom: 20px;
+            font-size: 14px;
+        }
+        .modal-buttons {
+            display: flex;
+            justify-content: flex-end;
+            gap: 10px;
+        }
+        .secondary {
+            background-color: #3a3d41;
+        }
+        .secondary:hover {
+            background-color: #4d5056;
+        }
+        .notification {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            padding: 12px 20px;
+            background-color: #0e639c;
+            color: white;
+            border-radius: 4px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+            transform: translateY(100px);
+            opacity: 0;
+            transition: all 0.3s ease;
+            z-index: 1000;
+        }
+        .notification.show {
+            transform: translateY(0);
+            opacity: 1;
+        }
+        .user-joined {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            padding: 10px 15px;
+            background-color: #333333;
+            border-left: 4px solid #4ec9b0;
+            color: #cccccc;
+            border-radius: 4px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+            transform: translateX(100%);
+            opacity: 0;
+            transition: all 0.3s ease;
+            z-index: 1000;
+        }
+        .user-joined.show {
+            transform: translateX(0);
+            opacity: 1;
+        }
+        .confirmation-modal {
+            background-color: #333333;
+            padding: 25px;
+            border-radius: 4px;
+            width: 400px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+            text-align: center;
+            margin: 20px auto; /* Center modals */
+        }
+        .confirmation-modal p {
+            margin-bottom: 20px;
+            color: #cccccc;
+        }
+        /* Estilos para o indicador de upload */
+        .upload-indicator {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background-color: rgba(0, 0, 0, 0.8);
+            color: white;
+            padding: 20px;
+            border-radius: 5px;
+            display: none;
+            z-index: 2000;
+        }
+        /* Modal para inserir URL do YouTube */
+        #youtube-modal .modal-content {
+            width: 500px;
+            max-width: 90%; /* Responsive width */
+        }
+        /* --- Responsive Design Additions --- */
+        /* Basic responsiveness for smaller screens */
+        @media (max-width: 768px) {
+            .container {
+                flex-direction: column; /* Stack sidebar and editor vertically */
+            }
+
+            .sidebar {
+                width: 100%; /* Full width on top */
+                /* Allow sidebar content to scroll independently */
+                max-height: 40vh; /* Adjust this percentage as needed */
+                flex: none; /* Don't let it grow/shrink */
+                overflow-y: auto; /* Enable scrolling for sidebar content */
+                border-right: none; /* Remove right border */
+                border-bottom: 1px solid #3c3c3c; /* Add bottom border instead */
+            }
+
+            .editor-container {
+                /**/
+            }
+
+            /* Adjust Quill editor height for mobile is handled by JS */
+
+
+            /* Adjust file list items for smaller screens */
+            .file-item, .user-item {
+                padding: 10px 12px; /* Slightly larger touch targets */
+                font-size: 14px;
+            }
+
+            /* Adjust modal widths for mobile */
+            .modal-content, .confirmation-modal {
+                width: 90%;
+                max-width: 90%;
+                margin: 20px auto; /* Center modals */
+                padding: 20px 15px;
+            }
+
+            #youtube-modal .modal-content {
+                width: 90%;
+                max-width: 90%;
+            }
+
+            /* Adjust header elements */
+            .editor-header {
+                flex-wrap: wrap; /* Allow items to wrap if needed */
+                gap: 5px; /* Add some space between wrapped items */
+            }
+
+            #current-file {
+                font-size: 12px; /* Slightly smaller filename */
+                /* Truncate long filenames */
+                white-space: nowrap;
+                overflow: hidden;
+                text-overflow: ellipsis;
+                max-width: 60%; /* Adjust based on other header content */
+            }
+
+            .status-bar {
+                font-size: 11px; /* Slightly smaller status text */
+                gap: 10px; /* Reduce gap */
+            }
+
+            /* Adjust login screen for mobile */
+            .login-container {
+                width: 90%;
+                padding: 30px 20px; /* Adjust padding */
+            }
+
+             #username-display {
+                 max-width: 30vw; /* Limit username display width */
+                 white-space: nowrap;
+                 overflow: hidden;
+                 text-overflow: ellipsis;
+             }
+
+             #filename-input, #new-filename-input, #youtube-url-input {
+                 padding: 8px;
+                 font-size: 13px;
+             }
+        }
+
+        /* Further adjustments for very small screens */
+        @media (max-width: 480px) {
+            .file-item span, .user-item span {
+                font-size: 13px;
+            }
+
+            .file-actions {
+                /* Make action buttons slightly smaller or adjust position if needed */
+                gap: 3px;
+            }
+
+            .file-action-btn {
+                font-size: 10px;
+                padding: 1px 3px;
+            }
+
+            .status-bar {
+                font-size: 10px;
+            }
+
+            /* Ensure modals don't overflow */
+            .modal-content, .confirmation-modal {
+                padding: 20px 15px;
+            }
+
+            #filename-input, #new-filename-input, #youtube-url-input {
+                padding: 8px;
+                font-size: 13px;
+            }
+        }
+        /* --- End Responsive Design Additions --- */
+    </style>
+</head>
+<body>
+    <!-- Rest of your HTML remains the same -->
+    <!-- Tela de login -->
+    <div id="login-screen" class="screen">
+        <div class="login-container">
+            <h1>Editor de Texto Compartilhado</h1>
+            <p>Insira seu nome para começar a editar documentos em tempo real</p>
+            <input type="text" id="username-input" placeholder="Seu nome" maxlength="20">
+            <button id="join-btn" class="btn">Entrar</button>
+            <div id="login-error" class="error-message"></div>
+        </div>
+    </div>
+    <!-- Tela principal do editor -->
+    <div id="main-screen" class="screen hidden">
+        <div class="container">
+            <div class="sidebar">
+                <div class="header">
+                    <h2>EXPLORADOR</h2>
+                    <button id="new-file-btn" class="btn">+ Novo Arquivo</button>
+                </div>
+                <!-- --- Search Bar Container (NEW) --- -->
+                <div class="search-container">
+                    <input type="text" id="file-search" placeholder="Buscar arquivos...">
+                </div>
+                <!-- --- End Search Bar Container --- -->
+                <div class="file-list" id="file-list">
+                    <!-- Arquivos serão listados aqui -->
+                </div>
+                <div class="users-section">
+                    <h2>USUÁRIOS ONLINE</h2>
+                    <div class="user-list" id="user-list">
+                        <!-- Usuários serão listados aqui -->
+                    </div>
+                </div>
+            </div>
+            <div class="editor-container">
+                <div class="editor-header">
+                    <span id="current-file">Nenhum arquivo aberto</span>
+                    <div class="status-bar">
+                        <span id="username-display"></span>
+                        <span id="connection-status">Conectando...</span>
+                    </div>
+                </div>
+
+            <!-- Find and Replace Bar (Initially Hidden) -->
+                <div id="find-replace-bar" class="search-container" style="display: none; padding: 8px 15px; border-bottom: 1px solid #3c3c3c; background-color: #333333; align-items: center; flex-wrap: wrap; gap: 5px;">
+                    <input type="text" id="find-input" placeholder="Find" style="flex-grow: 1; min-width: 100px; padding: 4px; background-color: #3c3c3c; border: 1px solid #3c3c3c; border-radius: 2px; color: white; font-size: 12px;">
+                    <button id="trigger-find-btn" class="btn secondary" style="padding: 4px 8px; font-size: 12px;">Search</button>
+                    <input type="text" id="replace-input" placeholder="Replace with" style="flex-grow: 1; min-width: 100px; padding: 4px; background-color: #3c3c3c; border: 1px solid #3c3c3c; border-radius: 2px; color: white; font-size: 12px;">
+                    <button id="find-next-btn" class="btn secondary" style="padding: 4px 8px; font-size: 12px;">Next</button>
+                    <button id="find-prev-btn" class="btn secondary" style="padding: 4px 8px; font-size: 12px;">Previous</button>
+                    <button id="replace-btn" class="btn secondary" style="padding: 4px 8px; font-size: 12px;">Replace</button>
+                    <button id="replace-all-btn" class="btn secondary" style="padding: 4px 8px; font-size: 12px;">Replace All</button>
+                    <label style="font-size: 12px; display: flex; align-items: center; margin-left: 5px;">
+                        <input type="checkbox" id="match-case-checkbox" style="margin-right: 3px;">
+                        Aa
+                    </label>
+                    <button id="close-find-replace-btn" class="file-action-btn" style="margin-left: auto; background: none; border: 1px solid #555;">✕</button>
+                    <span id="find-results" style="font-size: 12px; color: #888; margin-left: 10px;"></span>
+                </div>
+
+                <div id="editor" class="editor"></div>
+            </div>
+        </div>
+    </div>
+    <!-- Modal para criar novo arquivo -->
+    <div id="create-modal" class="modal">
+        <div class="modal-content">
+            <h3>Criar Novo Arquivo</h3>
+            <input type="text" id="filename-input" placeholder="Nome do arquivo (sem extensão)" />
+            <div class="modal-buttons">
+                <button id="create-btn" class="btn">Criar</button>
+                <button id="cancel-create-btn" class="btn secondary">Cancelar</button>
+            </div>
+        </div>
+    </div>
+    <!-- Modal para renomear arquivo -->
+    <div id="rename-modal" class="modal">
+        <div class="modal-content">
+            <h3>Renomear Arquivo</h3>
+            <input type="text" id="new-filename-input" placeholder="Novo nome do arquivo (sem extensão)" />
+            <div class="modal-buttons">
+                <button id="rename-btn" class="btn">Renomear</button>
+                <button id="cancel-rename-btn" class="btn secondary">Cancelar</button>
+            </div>
+        </div>
+    </div>
+    <!-- Modal de confirmação para deletar -->
+    <div id="delete-confirm-modal" class="modal">
+        <div class="confirmation-modal">
+            <h3>Confirmar Exclusão</h3>
+            <p>Tem certeza que deseja deletar o arquivo <strong id="delete-filename"></strong>?</p>
+            <div class="modal-buttons">
+                <button id="confirm-delete-btn" class="btn danger">Deletar</button>
+                <button id="cancel-delete-btn" class="btn secondary">Cancelar</button>
+            </div>
+        </div>
+    </div>
+    <!-- Modal para inserir URL do YouTube -->
+    <div id="youtube-modal" class="modal">
+        <div class="modal-content">
+            <h3>Inserir Vídeo do YouTube</h3>
+            <input type="text" id="youtube-url-input" placeholder="Cole a URL do vídeo do YouTube" />
+            <div class="modal-buttons">
+                <button id="insert-youtube-btn" class="btn">Inserir</button>
+                <button id="cancel-youtube-btn" class="btn secondary">Cancelar</button>
+            </div>
+        </div>
+    </div>
+    <!-- Indicador de upload -->
+    <div id="upload-indicator" class="upload-indicator">
+        <p>Enviando imagem...</p>
+    </div>
+    <script src="https://cdn.quilljs.com/1.3.6/quill.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.0.1/socket.io.js"></script>
+                <script>
+        // --- Cookie Functions ---
+        function setCookie(name, value, days) {
+            let expires = "";
+            if (days) {
+                const date = new Date();
+                date.setTime(date.getTime() + (days * 24 * 60 * 60 * 1000));
+                expires = "; expires=" + date.toUTCString();
+            }
+            document.cookie = name + "=" + (value || "") + expires + "; path=/";
+        }
+        function getCookie(name) {
+            const nameEQ = name + "=";
+            const ca = document.cookie.split(';');
+            for (let i = 0; i < ca.length; i++) {
+                let c = ca[i];
+                while (c.charAt(0) === ' ') c = c.substring(1, c.length);
+                if (c.indexOf(nameEQ) === 0) return c.substring(nameEQ.length, c.length);
+            }
+            return null;
+        }
+        // --- End Cookie Functions ---
+        let quill;
+        let currentFile = null;
+        let socket;
+        let username = null;
+        let userRole = null; // Store user role
+        let connectionTimeout;
+        let fileToRename = null;
+        let fileToDelete = null;
+        // --- Store the full list of files for search ---
+        let allFilesFromServer = [];
+        // --- End Store the full list of files ---
+
+        // --- Find and Replace Variables ---
+        let findMatches = []; // Array to store {index, length} of matches
+        let currentMatchIndex = -1; // Index of the currently highlighted match
+        // --- End Find and Replace Variables ---
+
+        // Initialize when the page loads
+        document.addEventListener('DOMContentLoaded', function() {
+            initializeApp();
+        });
+
+        function initializeApp() {
+            const savedUsername = getCookie('savedUsername');
+            if (savedUsername) {
+                document.getElementById('username-input').value = savedUsername;
+            }
+            if (!document.getElementById('main-screen').classList.contains('hidden') && !username) {
+                document.getElementById('main-screen').classList.add('hidden');
+                document.getElementById('login-screen').classList.remove('hidden');
+            }
+            document.getElementById('join-btn').addEventListener('click', joinSession);
+            document.getElementById('username-input').addEventListener('keypress', function(e) {
+                if (e.key === 'Enter') joinSession();
+            });
+            const usernameDisplay = document.getElementById('username-display');
+            if (usernameDisplay) {
+                 usernameDisplay.addEventListener('dblclick', promptChangeUsername);
+                 const changeUsernameBtn = document.createElement('button');
+                 changeUsernameBtn.textContent = ' ✎';
+                 changeUsernameBtn.title = 'Change Username';
+                 changeUsernameBtn.style.background = 'none';
+                 changeUsernameBtn.style.border = 'none';
+                 changeUsernameBtn.style.color = '#888888';
+                 changeUsernameBtn.style.cursor = 'pointer';
+                 changeUsernameBtn.style.fontSize = '12px';
+                 changeUsernameBtn.style.marginLeft = '5px';
+                 changeUsernameBtn.addEventListener('click', promptChangeUsername);
+                 usernameDisplay.parentNode.insertBefore(changeUsernameBtn, usernameDisplay.nextSibling);
+            }
+            initializeSocket();
+        }
+
+        function initializeSocket() {
+            socket = io({
+                transports: ['websocket', 'polling'],
+                upgrade: true,
+                reconnection: true,
+                reconnectionAttempts: 5,
+                reconnectionDelay: 1000,
+                timeout: 10000
+            });
+            socket.on('connect', function() {
+                console.log('Connected to server');
+                clearTimeout(connectionTimeout);
+            });
+            socket.on('connection_success', function(data) {
+                console.log('Login successful:', data);
+                username = data.username;
+                userRole = data.role; // Store received role
+                document.getElementById('username-display').textContent = `@${username} (${userRole})`; // Display role
+                updateConnectionStatus('Connected', '#4ec9b0');
+                setCookie('savedUsername', username, 30);
+                showNotification(`Welcome, ${username}! Role: ${userRole}`);
+                showMainScreen();
+                updateUIForRole(); // Apply role-based UI changes
+            });
+            socket.on('document_list', function(data) {
+                console.log('Document list received:', data);
+                renderFileList(data.documents); // Store in allFilesFromServer via renderFileList
+                updateUIForRole(); // Ensure UI reflects role
+            });
+            // --- MODIFIED: Listen for document content as Delta ---
+            socket.on('document_content_delta', function(data) {
+                 console.log('Document content (Delta) received:', data.filename);
+                 openDocumentWithDelta(data.filename, data.delta); // Use new function
+            });
+            // --- END MODIFIED ---
+            // --- MODIFIED: Listen for updates as Delta ---
+            socket.on('update_delta', function(data) {
+                 if (data.filename === currentFile && data.sender !== socket.id) {
+                     console.log('Receiving delta from:', data.username);
+                     // Apply the received delta to the local Quill instance
+                     if (quill) {
+                         try {
+                             // Apply the delta received from the server
+                             // Use 'silent' to prevent triggering our own text-change listener
+                             quill.updateContents(new Quill.imports.delta(data.delta), 'silent');
+                             showUserNotification(`${data.username} edited the document`);
+                         } catch (e) {
+                             console.error("Error applying received delta:", e);
+                             // Fallback: reload the entire document?
+                             // socket.emit('open_document', { filename: currentFile });
+                         }
+                     }
+                 }
+            });
+            // --- END MODIFIED ---
+            socket.on('document_deleted', function(data) {
+                console.log('Document deleted:', data);
+                showUserNotification(data.message);
+                if (currentFile === data.filename) {
+                    closeDocument();
+                }
+            });
+            socket.on('document_renamed', function(data) {
+                console.log('Document renamed:', data);
+                showUserNotification(data.message);
+                if (currentFile === data.old_filename) {
+                    currentFile = data.new_filename;
+                    document.getElementById('current-file').textContent = data.new_filename;
+                }
+            });
+            socket.on('delete_success', function(data) {
+                console.log('Document deleted successfully:', data);
+                showNotification(data.message);
+            });
+            socket.on('rename_success', function(data) {
+                console.log('Document renamed successfully:', data);
+                showNotification(data.message);
+                hideModal('rename-modal');
+            });
+            socket.on('user_list_update', function(data) {
+                console.log('User list updated:', data);
+                renderUserList(data.users); // Pass full user data
+                if (socket.id && data.users[socket.id]) {
+                    const newUsernameFromServer = data.users[socket.id].username;
+                    if (username && newUsernameFromServer && username !== newUsernameFromServer) {
+                        console.log(`Username changed from ${username} to ${newUsernameFromServer}`);
+                        username = newUsernameFromServer;
+                        document.getElementById('username-display').textContent = `@${username} (${userRole})`; // Update display with role
+                        setCookie('savedUsername', username, 30);
+                        showNotification(`Your username was changed to @${username}`, false);
+                    }
+                }
+            });
+            socket.on('image_uploaded', function(data) {
+                console.log('Image uploaded successfully:', data.url);
+                hideUploadIndicator();
+                const range = quill.getSelection();
+                if (range) {
+                    quill.insertEmbed(range.index, 'image', data.url);
+                }
+                showNotification('Image inserted successfully');
+            });
+            socket.on('upload_error', function(data) {
+                console.error('Upload error:', data);
+                hideUploadIndicator();
+                showNotification(data.message, true);
+            });
+            socket.on('error', function(data) {
+                console.error('Server error:', data);
+                showNotification(data.message, true);
+            });
+            socket.on('username_changed', function(data) {
+                 console.log('Username change confirmed by server:', data);
+                 if (data.success) {
+                     showNotification(data.message || 'Username changed successfully!');
+                 }
+            });
+            socket.on('username_change_error', function(data) {
+                 console.error('Username change error:', data);
+                 showNotification(data.message || 'Error changing username.', true);
+            });
+             // --- Handle ban/unban success/errors (Owner) ---
+            socket.on('ban_success', function(data) {
+                console.log('Ban success:', data);
+                showNotification(data.message || 'User banned successfully.');
+            });
+            socket.on('unban_success', function(data) {
+                console.log('Unban success:', data);
+                showNotification(data.message || 'IP unbanned successfully.');
+            });
+            socket.on('banned_ips_list', function(data) {
+                console.log('Received banned IPs list:', data);
+                showNotification(`Received banned IPs list (${data.banned_ips.length} IPs). Check console.`, false);
+                console.log("Banned IPs:", data.banned_ips);
+            });
+            // --- End Handle ban/unban ---
+            socket.on('disconnect', function(reason) {
+                console.log('Disconnected from server:', reason);
+                updateConnectionStatus('Disconnected', '#f48771');
+                showNotification('Connection to server lost. Trying to reconnect...', true);
+            });
+            socket.on('connect_error', function(error) {
+                console.error('Connection error:', error);
+                updateConnectionStatus('Connection error', '#f48771');
+                showNotification('Error connecting to server', true);
+            });
+            socket.on('reconnect', function(attemptNumber) {
+                console.log('Reconnected after', attemptNumber, 'attempts');
+                updateConnectionStatus('Reconnected', '#4ec9b0');
+                showNotification('Reconnected successfully!');
+            });
+            socket.on('reconnect_error', function(error) {
+                console.error('Reconnection error:', error);
+                updateConnectionStatus('Reconnection failed', '#f48771');
+            });
+        }
+
+        function updateConnectionStatus(status, color) {
+            const statusElement = document.getElementById('connection-status');
+            if (statusElement) {
+                statusElement.textContent = status;
+                statusElement.style.color = color;
+            }
+        }
+
+        function joinSession() {
+            const usernameInput = document.getElementById('username-input');
+            const usernameValue = usernameInput.value.trim();
+            document.getElementById('login-error').textContent = '';
+            if (!usernameValue) {
+                document.getElementById('login-error').textContent = 'Please enter a username';
+                return;
+            }
+            if (usernameValue.length < 2) {
+                document.getElementById('login-error').textContent = 'Username must be at least 2 characters';
+                return;
+            }
+            document.getElementById('join-btn').disabled = true;
+            if (!socket.connected) {
+                document.getElementById('login-error').textContent = 'Waiting for server connection...';
+                socket.connect();
+                connectionTimeout = setTimeout(() => {
+                    document.getElementById('login-error').textContent = 'Failed to connect to server. Please try again.';
+                    document.getElementById('join-btn').disabled = false;
+                }, 10000);
+                return;
+            }
+            console.log('Sending username:', usernameValue);
+            socket.emit('set_username', {username: usernameValue});
+        }
+
+        function promptChangeUsername() {
+            if (!username) {
+                showNotification('You need to be logged in to change your name.', true);
+                return;
+            }
+            const newUsername = prompt('Enter your new username:', username);
+            if (newUsername !== null && newUsername.trim() !== '' && newUsername.trim() !== username) {
+                const trimmedNewUsername = newUsername.trim();
+                if (trimmedNewUsername.length < 2) {
+                     showNotification('Username must be at least 2 characters', true);
+                     return;
+                }
+                console.log(`Requesting username change from ${username} to ${trimmedNewUsername}`);
+                socket.emit('change_username', { new_username: trimmedNewUsername });
+            } else if (newUsername !== null && newUsername.trim() === username) {
+                 showNotification('The new name must be different from the current one.', true);
+            }
+        }
+
+        // --- NEW: Function to update UI based on user role ---
+        function updateUIForRole() {
+            const newFileBtn = document.getElementById('new-file-btn');
+            const editorHeader = document.querySelector('.editor-header');
+            // Update role display in header
+            if (editorHeader && userRole) {
+                let roleDisplay = editorHeader.querySelector('.role-display');
+                if (!roleDisplay) {
+                    roleDisplay = document.createElement('span');
+                    roleDisplay.className = 'role-display';
+                    roleDisplay.style.marginLeft = '10px';
+                    roleDisplay.style.fontSize = '12px';
+                    editorHeader.querySelector('.status-bar').prepend(roleDisplay);
+                }
+                roleDisplay.textContent = `[${userRole}]`;
+                roleDisplay.style.color = userRole === 'owner' ? '#d16969' :
+                                          userRole === 'admin' ? '#4ec9b0' :
+                                          userRole === 'vip' ? '#9cdcfe' : '#888888';
+            }
+            if (!newFileBtn) return;
+            if (userRole === "guest") {
+                newFileBtn.disabled = true;
+                newFileBtn.title = "Insufficient permission";
+                if (quill) {
+                    quill.enable(false);
+                }
+            } else if (userRole === "vip") {
+                newFileBtn.disabled = false;
+                newFileBtn.title = "";
+            } else if (userRole === "admin") {
+                newFileBtn.disabled = false;
+                newFileBtn.title = "";
+            } else if (userRole === "owner") {
+                newFileBtn.disabled = false;
+                newFileBtn.title = "";
+            }
+            document.querySelectorAll('.file-item').forEach(item => {
+                const renameBtn = item.querySelector('.rename-btn');
+                const deleteBtn = item.querySelector('.delete-btn');
+                if (renameBtn && deleteBtn) {
+                    if (userRole === "admin" || userRole === "owner") {
+                        renameBtn.disabled = false;
+                        renameBtn.style.opacity = '1';
+                        renameBtn.title = "Rename";
+                        deleteBtn.disabled = false;
+                        deleteBtn.style.opacity = '1';
+                        deleteBtn.title = "Delete";
+                    } else {
+                        renameBtn.disabled = true;
+                        renameBtn.style.opacity = '0.5';
+                        renameBtn.title = "Insufficient permission";
+                        deleteBtn.disabled = true;
+                        deleteBtn.style.opacity = '0.5';
+                        deleteBtn.title = "Insufficient permission";
+                    }
+                }
+            });
+        }
+        // --- END NEW ---
+
+        // --- MODIFIED: renderUserList to include SID for owner actions ---
+        function renderUserList(users) {
+            const userList = document.getElementById('user-list');
+            if (!userList) return;
+            userList.innerHTML = '';
+            const usersArray = Object.entries(users).map(([sid, userInfo]) => ({ sid, ...userInfo }));
+            usersArray.sort((a, b) => a.username.localeCompare(b.username));
+            usersArray.forEach(user => {
+                const userElement = document.createElement('div');
+                userElement.className = 'user-item';
+                userElement.dataset.sid = user.sid; // Store SID
+                let fileText = '';
+                if (user.current_file) {
+                    fileText = ` → ${user.current_file}`;
+                } else {
+                    fileText = ' (no file open)';
+                }
+                userElement.innerHTML = `
+                    <div class="user-status"></div>
+                    <span>@${user.username}<span class="user-file">${fileText}</span></span>
+                `;
+                // --- NEW: Add Ban button for owners ---
+                if (userRole === "owner" && user.sid !== socket.id) {
+                     const banBtn = document.createElement('button');
+                     banBtn.textContent = '🚫';
+                     banBtn.title = 'Ban User (by IP)';
+                     banBtn.className = 'file-action-btn ban-user-btn'; // Reuse style
+                     banBtn.style.position = 'absolute';
+                     banBtn.style.right = '5px';
+                     banBtn.style.fontSize = '10px';
+                     banBtn.style.padding = '1px 3px';
+                     banBtn.addEventListener('click', (e) => {
+                          e.stopPropagation();
+                          if (confirm(`Are you sure you want to ban the IP of user @${user.username}?`)) {
+                               console.log(`Requesting ban for SID: ${user.sid}`);
+                               socket.emit('ban_user_ip', { target_sid: user.sid });
+                          }
+                     });
+                     userElement.style.position = 'relative';
+                     userElement.appendChild(banBtn);
+                }
+                // --- END NEW ---
+                userList.appendChild(userElement);
+            });
+        }
+        // --- END MODIFIED renderUserList ---
+
+        function showMainScreen() {
+            document.getElementById('login-screen').classList.add('hidden');
+            document.getElementById('main-screen').classList.remove('hidden');
+            if (!quill) {
+                quill = new Quill('#editor', {
+                    theme: 'snow',
+                    modules: {
+                        toolbar: {
+                            container: [
+                                [{ 'header': [1, 2, 3, 4, 5, 6, false] }],
+                                ['bold', 'italic', 'underline', 'strike'],
+                                [{ 'list': 'ordered'}, { 'list': 'bullet' }],
+                                [{ 'align': [] }], // Alignment dropdown
+                                [{ 'color': [] }, { 'background': [] }],
+                                ['link', 'image', 'video'],
+                                ['clean'],
+                                // --- Custom Find and Replace Button ---
+                                ['find_replace']
+                                // --- End Custom Button ---
+                            ],
+                            handlers: {
+                                // --- Handler for Find and Replace Button ---
+                                'find_replace': function(value) {
+                                    toggleFindReplaceBar();
+                                }
+                                // --- End Handler ---
+                            }
+                        }
+                    }
+                });
+                quill.enable(false);
+                // --- MODIFIED: Setup text-change handler for Deltas ---
+                quill.on('text-change', function(delta, oldDelta, source) {
+                    // --- Check role ---
+                    if (userRole === "guest") {
+                        console.warn("Guest tried to send edit event.");
+                        return;
+                    }
+                    // --- End Check role ---
+                    if (currentFile && source === 'user') {
+                         // Send only the delta operations, not the full content
+                         socket.emit('edit', {
+                             filename: currentFile,
+                             delta: delta.ops // Send the delta operations
+                         });
+                    }
+                });
+                // --- END MODIFIED ---
+                quill.getModule('toolbar').addHandler('image', function() {
+                    // --- Check role ---
+                    if (userRole === "guest") {
+                         showNotification('Insufficient permission to upload images.', true);
+                         return;
+                    }
+                    // --- End Check role ---
+                    selectLocalImage();
+                });
+                quill.getModule('toolbar').addHandler('video', function() {
+                    // --- Check role ---
+                    if (userRole === "guest") {
+                         showNotification('Insufficient permission to insert videos.', true);
+                         return;
+                    }
+                    // --- End Check role ---
+                    showYouTubeModal();
+                });
+
+                // --- Add the Find and Replace button to the toolbar after Quill is initialized ---
+                // --- Add the Find and Replace button to the toolbar after Quill is initialized ---
+            const toolbar = quill.getModule('toolbar');
+            const findReplaceButton = document.querySelector('.ql-find_replace');
+            if (findReplaceButton) {
+                // Use an inline SVG for the magnifying glass icon
+                findReplaceButton.innerHTML = `
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M21 21L15 15M17 10C17 13.866 13.866 17 10 17C6.13401 17 3 13.866 3 10C3 6.13401 6.13401 3 10 3C13.866 3 17 6.13401 17 10Z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                `;
+                findReplaceButton.title = 'Find and Replace';
+                // Optional: Add basic styles to ensure the SVG inherits color and size correctly
+                findReplaceButton.style.display = 'flex';
+                findReplaceButton.style.alignItems = 'center';
+                findReplaceButton.style.justifyContent = 'center';
+                // Ensure the SVG inside inherits the button's text color
+                const svg = findReplaceButton.querySelector('svg');
+                if (svg) {
+                    svg.style.width = '100%';
+                    svg.style.height = '100%';
+                    // The SVG paths use 'currentColor', so they will inherit the button's text color
+                }
+                findReplaceButton.style.color = '#444444';
+            }
+        }
+// --- End Add Button Icon ---
+            setupUIEvents();
+            updateUIForRole(); // Apply initial role-based UI
+            adjustEditorHeight(); // Adjust height on show
+        }
+
+        function selectLocalImage() {
+            const input = document.createElement('input');
+            input.setAttribute('type', 'file');
+            input.setAttribute('accept', 'image/*');
+            input.click();
+            input.onchange = () => {
+                const file = input.files[0];
+                if (file) {
+                    showUploadIndicator();
+                    saveToServer(file);
+                }
+            };
+        }
+
+        function saveToServer(file) {
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                socket.emit('upload_image', {
+                    image: e.target.result,
+                    filename: file.name
+                });
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function showUploadIndicator() {
+            document.getElementById('upload-indicator').style.display = 'block';
+        }
+
+        function hideUploadIndicator() {
+            document.getElementById('upload-indicator').style.display = 'none';
+        }
+
+        function showYouTubeModal() {
+            document.getElementById('youtube-modal').style.display = 'flex';
+            document.getElementById('youtube-url-input').focus();
+        }
+
+        function hideYouTubeModal() {
+            document.getElementById('youtube-modal').style.display = 'none';
+            document.getElementById('youtube-url-input').value = '';
+        }
+
+        function extractYouTubeVideoId(url) {
+            const regExp = /^.*(youtu.be\/|v\/|u\/\w\/|embed\/|watch\?v=|&v=)([^#&?]*).*/;
+            const match = url.match(regExp);
+            return (match && match[2].length === 11) ? match[2] : null;
+        }
+
+        function insertYouTubeVideo() {
+            const urlInput = document.getElementById('youtube-url-input');
+            const url = urlInput.value.trim();
+            if (!url) {
+                showNotification('Please enter a YouTube URL', true);
+                return;
+            }
+            const videoId = extractYouTubeVideoId(url);
+            if (!videoId) {
+                showNotification('Invalid YouTube URL', true);
+                return;
+            }
+            const embedUrl = `https://www.youtube.com/embed/${videoId}?autoplay=0&controls=1&showinfo=0&modestbranding=1&width=480&height=270`;
+            const range = quill.getSelection(true);
+            if (range) {
+                quill.insertText(range.index, '', 'user');
+                quill.insertEmbed(range.index + 1, 'video', embedUrl, 'user');
+                quill.insertText(range.index + 2, '', 'user');
+                quill.setSelection(range.index + 3);
+            } else {
+                const length = quill.getLength();
+                quill.insertText(length - 1, '', 'user');
+                quill.insertEmbed(length, 'video', embedUrl, 'user');
+                quill.insertText(length + 1, '', 'user');
+            }
+            hideYouTubeModal();
+            showNotification('YouTube video inserted successfully');
+        }
+
+        function setupUIEvents() {
+            const newFileBtn = document.getElementById('new-file-btn');
+            const createBtn = document.getElementById('create-btn');
+            const cancelCreateBtn = document.getElementById('cancel-create-btn');
+            const filenameInput = document.getElementById('filename-input');
+            const renameBtn = document.getElementById('rename-btn');
+            const cancelRenameBtn = document.getElementById('cancel-rename-btn');
+            const newFilenameInput = document.getElementById('new-filename-input');
+            const confirmDeleteBtn = document.getElementById('confirm-delete-btn');
+            const cancelDeleteBtn = document.getElementById('cancel-delete-btn');
+            const insertYoutubeBtn = document.getElementById('insert-youtube-btn');
+            const cancelYoutubeBtn = document.getElementById('cancel-youtube-btn');
+            const youtubeUrlInput = document.getElementById('youtube-url-input');
+            // --- Get the file search input ---
+            const fileSearchInput = document.getElementById('file-search');
+
+            // --- Get Find and Replace Elements ---
+            const findReplaceBar = document.getElementById('find-replace-bar');
+            const findInput = document.getElementById('find-input');
+            const replaceInput = document.getElementById('replace-input');
+            const triggerFindBtn = document.getElementById('trigger-find-btn'); // Get the new Search button
+            const findNextBtn = document.getElementById('find-next-btn');
+            const findPrevBtn = document.getElementById('find-prev-btn');
+            const replaceBtn = document.getElementById('replace-btn');
+            const replaceAllBtn = document.getElementById('replace-all-btn');
+            const matchCaseCheckbox = document.getElementById('match-case-checkbox');
+            const closeFindReplaceBtn = document.getElementById('close-find-replace-btn');
+            // --- End Get Find and Replace Elements ---
+
+            if (!newFileBtn.hasAttribute('data-initialized')) {
+                newFileBtn.setAttribute('data-initialized', 'true');
+                newFileBtn.addEventListener('click', () => {
+                     // --- Check role ---
+                     if (userRole !== "vip" && userRole !== "admin" && userRole !== "owner") {
+                          showNotification('Insufficient permission to create new files.', true);
+                          return;
+                     }
+                     // --- End Check role ---
+                     showModal('create-modal');
+                });
+                createBtn.addEventListener('click', createNewFile);
+                cancelCreateBtn.addEventListener('click', () => hideModal('create-modal'));
+                filenameInput.addEventListener('keypress', function(e) {
+                    if (e.key === 'Enter') createNewFile();
+                });
+                renameBtn.addEventListener('click', renameFile);
+                cancelRenameBtn.addEventListener('click', () => hideModal('rename-modal'));
+                newFilenameInput.addEventListener('keypress', function(e) {
+                    if (e.key === 'Enter') renameFile();
+                });
+                confirmDeleteBtn.addEventListener('click', deleteFile);
+                cancelDeleteBtn.addEventListener('click', () => hideModal('delete-confirm-modal'));
+                insertYoutubeBtn.addEventListener('click', insertYouTubeVideo);
+                cancelYoutubeBtn.addEventListener('click', hideYouTubeModal);
+                youtubeUrlInput.addEventListener('keypress', function(e) {
+                    if (e.key === 'Enter') insertYouTubeVideo();
+                });
+                // --- Add event listener for file search ---
+                if (fileSearchInput) {
+                    // Use 'input' event for real-time filtering as the user types
+                    fileSearchInput.addEventListener('input', function() {
+                        // Call renderFileList with the currently stored full list
+                        // It will automatically filter based on the input's current value
+                        renderFileList(allFilesFromServer);
+                    });
+                    // Optional: Clear search on Escape key
+                    fileSearchInput.addEventListener('keydown', function(e) {
+                        if (e.key === 'Escape') {
+                            fileSearchInput.value = '';
+                            renderFileList(allFilesFromServer); // Re-render full list
+                        }
+                    });
+                }
+                // --- End Add event listener for file search ---
+
+                // --- Add event listeners for Find and Replace ---
+                if (findInput && replaceInput && triggerFindBtn && findNextBtn && findPrevBtn && replaceBtn && replaceAllBtn && matchCaseCheckbox && closeFindReplaceBtn) {
+                     // Remove the 'input' listener from findInput that triggered search automatically
+                     // findInput.addEventListener('input', performFind); // <-- REMOVED
+
+                     // Add listener to the new Search button
+                     triggerFindBtn.addEventListener('click', performFind);
+
+                     // Optional: Still allow triggering find on Enter in the find input field
+                     findInput.addEventListener('keydown', function(e) {
+                          if (e.key === 'Enter') {
+                               e.preventDefault();
+                               performFind(); // Perform search on Enter
+                          }
+                     });
+
+                     // Keep other listeners mostly the same
+                     replaceInput.addEventListener('input', clearFindHighlightsAndResetIndex); // Optional: clear highlight if replace term changes
+                     matchCaseCheckbox.addEventListener('change', performFind); // Re-run search if case sensitivity changes
+                     findNextBtn.addEventListener('click', goToNextMatch);
+                     findPrevBtn.addEventListener('click', goToPrevMatch);
+                     replaceBtn.addEventListener('click', replaceCurrentMatch);
+                     replaceAllBtn.addEventListener('click', replaceAllMatches);
+                     closeFindReplaceBtn.addEventListener('click', () => toggleFindReplaceBar(false));
+                     // Optional: Trigger replace on Enter in replace input (if a match is selected)
+                     replaceInput.addEventListener('keydown', function(e) {
+                          if (e.key === 'Enter' && currentMatchIndex >= 0) {
+                               e.preventDefault();
+                               replaceCurrentMatch();
+                          }
+                     });
+                }
+                // --- End Add event listeners for Find and Replace ---
+            }
+        }
+
+        // --- Updated renderFileList to support search ---
+        function renderFileList(files) {
+            // Store the full list for searching
+            allFilesFromServer = files || [];
+            // Get the current search term
+            const searchTerm = (document.getElementById('file-search')?.value || '').trim().toLowerCase();
+            // Filter the list based on the search term
+            let filteredFiles = allFilesFromServer;
+            if (searchTerm) {
+                filteredFiles = allFilesFromServer.filter(filename =>
+                    filename.toLowerCase().includes(searchTerm)
+                );
+            }
+            const fileList = document.getElementById('file-list');
+            if (!fileList) return;
+            fileList.innerHTML = '';
+            // Render the (potentially filtered) list
+            filteredFiles.forEach(file => {
+                const fileElement = document.createElement('div');
+                fileElement.className = 'file-item';
+                fileElement.innerHTML = `
+                    <span class="file-icon">📄</span>
+                    <span>${file}</span>
+                    <div class="file-actions">
+                        <button class="file-action-btn rename-btn" title="Rename">✏️</button>
+                        <button class="file-action-btn delete-btn" title="Delete">🗑️</button>
+                    </div>
+                `;
+                fileElement.addEventListener('click', (e) => {
+                    if (!e.target.classList.contains('file-action-btn')) {
+                        console.log('Opening document:', file);
+                        socket.emit('open_document', {filename: file});
+                    }
+                });
+                const renameBtn = fileElement.querySelector('.rename-btn');
+                const deleteBtn = fileElement.querySelector('.delete-btn');
+                renameBtn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    // --- Check role ---
+                    if (userRole !== "admin" && userRole !== "owner") {
+                         showNotification('Insufficient permission to rename files.', true);
+                         return;
+                    }
+                    // --- End Check role ---
+                    fileToRename = file;
+                    document.getElementById('new-filename-input').value = file.replace('.txt', '');
+                    showModal('rename-modal');
+                });
+                deleteBtn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    // --- Check role ---
+                    if (userRole !== "admin" && userRole !== "owner") {
+                         showNotification('Insufficient permission to delete files.', true);
+                         return;
+                    }
+                    // --- End Check role ---
+                    fileToDelete = file;
+                    document.getElementById('delete-filename').textContent = file;
+                    showModal('delete-confirm-modal');
+                });
+                fileList.appendChild(fileElement);
+            });
+        }
+        // --- END Updated renderFileList ---
+
+        // --- NEW: Function to open document using Delta ---
+        function openDocumentWithDelta(filename, deltaOps) {
+             currentFile = filename;
+             document.getElementById('current-file').textContent = filename;
+             if (quill) {
+                 try {
+                     // Set the content using the received Delta operations
+                     // Use 'silent' to prevent triggering our own text-change listener
+                     quill.setContents(new Quill.imports.delta(deltaOps), 'silent');
+                     // --- Check role ---
+                     if (userRole !== "guest") {
+                          quill.enable(true);
+                     } else {
+                          quill.enable(false);
+                     }
+                     // --- End Check role ---
+                 } catch (e) {
+                     console.error("Error setting document content with Delta:", e);
+                     // Fallback: show error, close document?
+                     showNotification('Error loading document content.', true);
+                     closeDocument();
+                 }
+             }
+             // Update file list selection
+             document.querySelectorAll('.file-item').forEach(item => {
+                 const itemText = item.querySelector('span:nth-child(2)').textContent;
+                 if (itemText === filename) {
+                     item.classList.add('active');
+                 } else {
+                     item.classList.remove('active');
+                 }
+             });
+             updateUIForRole(); // Ensure UI is correct
+             adjustEditorHeight(); // Adjust height when opening doc
+
+             // --- Clear Find & Replace state when opening a new doc ---
+             clearFindHighlights();
+             findMatches = [];
+             currentMatchIndex = -1;
+             updateFindResults();
+             // --- End Clear State ---
+        }
+        // --- END NEW ---
+
+        function closeDocument() {
+            currentFile = null;
+            document.getElementById('current-file').textContent = 'No file open';
+            if (quill) {
+                quill.root.innerHTML = '';
+                quill.enable(false);
+            }
+            document.querySelectorAll('.file-item').forEach(item => {
+                item.classList.remove('active');
+            });
+
+            // --- Clear Find & Replace state when closing doc ---
+            clearFindHighlights();
+            findMatches = [];
+            currentMatchIndex = -1;
+            updateFindResults();
+            toggleFindReplaceBar(false); // Hide the bar if it's open
+            // --- End Clear State ---
+        }
+
+        function showModal(modalId) {
+            document.getElementById(modalId).style.display = 'flex';
+            if (modalId === 'create-modal') {
+                document.getElementById('filename-input').focus();
+            } else if (modalId === 'rename-modal') {
+                document.getElementById('new-filename-input').focus();
+            }
+        }
+
+        function hideModal(modalId) {
+            document.getElementById(modalId).style.display = 'none';
+            if (modalId === 'create-modal') {
+                document.getElementById('filename-input').value = '';
+            } else if (modalId === 'rename-modal') {
+                document.getElementById('new-filename-input').value = '';
+                fileToRename = null;
+            } else if (modalId === 'delete-confirm-modal') {
+                fileToDelete = null;
+            }
+        }
+
+        function createNewFile() {
+            // --- Check role ---
+            if (userRole !== "vip" && userRole !== "admin" && userRole !== "owner") {
+                 showNotification('Insufficient permission to create new files.', true);
+                 hideModal('create-modal');
+                 return;
+            }
+            // --- End Check role ---
+            let filename = document.getElementById('filename-input').value.trim();
+            if (!filename) {
+                showNotification('Please enter a name for the file', true);
+                return;
+            }
+            if (!filename.endsWith('.txt')) {
+                filename += '.txt';
+            }
+            const existingFiles = Array.from(document.querySelectorAll('.file-item span:nth-child(2)')).map(el => el.textContent);
+            if (existingFiles.includes(filename)) {
+                showNotification('A file with that name already exists', true);
+                return;
+            }
+            console.log('Creating new file:', filename);
+            socket.emit('open_document', {filename: filename});
+            hideModal('create-modal');
+            showNotification(`File "${filename}" created successfully`);
+        }
+
+        function renameFile() {
+            // --- Check role ---
+            if (userRole !== "admin" && userRole !== "owner") {
+                 showNotification('Insufficient permission to rename files.', true);
+                 hideModal('rename-modal');
+                 return;
+            }
+            // --- End Check role ---
+            let newFilename = document.getElementById('new-filename-input').value.trim();
+            if (!newFilename) {
+                showNotification('Please enter a new name for the file', true);
+                return;
+            }
+            if (!newFilename.endsWith('.txt')) {
+                newFilename += '.txt';
+            }
+            if (fileToRename === newFilename) {
+                showNotification('The new name must be different from the current name', true);
+                return;
+            }
+            const existingFiles = Array.from(document.querySelectorAll('.file-item span:nth-child(2)')).map(el => el.textContent);
+            if (existingFiles.includes(newFilename)) {
+                showNotification('A file with that name already exists', true);
+                return;
+            }
+            console.log('Renaming file:', fileToRename, 'to:', newFilename);
+            socket.emit('rename_document', {
+                old_filename: fileToRename,
+                new_filename: newFilename
+            });
+        }
+
+        function deleteFile() {
+            // --- Check role ---
+            if (userRole !== "admin" && userRole !== "owner") {
+                 showNotification('Insufficient permission to delete files.', true);
+                 hideModal('delete-confirm-modal');
+                 return;
+            }
+            // --- End Check role ---
+            if (!fileToDelete) return;
+            console.log('Deleting file:', fileToDelete);
+            socket.emit('delete_document', {filename: fileToDelete});
+            hideModal('delete-confirm-modal');
+        }
+
+        function showNotification(message, isError = false) {
+            const notification = document.createElement('div');
+            notification.className = 'notification';
+            notification.textContent = message;
+            if (isError) {
+                notification.style.backgroundColor = '#d16969';
+            }
+            document.body.appendChild(notification);
+            setTimeout(() => {
+                notification.classList.add('show');
+            }, 10);
+            setTimeout(() => {
+                notification.classList.remove('show');
+                setTimeout(() => {
+                    if (notification.parentNode) {
+                        document.body.removeChild(notification);
+                    }
+                }, 300);
+            }, 3000);
+        }
+
+        function showUserNotification(message) {
+            const notification = document.createElement('div');
+            notification.className = 'user-joined';
+            notification.textContent = message;
+            document.body.appendChild(notification);
+            setTimeout(() => {
+                notification.classList.add('show');
+            }, 10);
+            setTimeout(() => {
+                notification.classList.remove('show');
+                setTimeout(() => {
+                    if (notification.parentNode) {
+                        document.body.removeChild(notification);
+                    }
+                }, 300);
+            }, 3000);
+        }
+
+        // --- Responsive Adjustments for Scrolling ---
+        function adjustEditorHeight() {
+            requestAnimationFrame(() => {
+                const editorContainer = document.querySelector('.editor-container');
+                const editorHeader = document.querySelector('.editor-header');
+                // const statusBar = document.querySelector('.status-bar'); // Not used for height calc anymore
+                const editorWrapper = document.getElementById('editor');
+                // --- Include Find & Replace Bar Height ---
+                const findReplaceBar = document.getElementById('find-replace-bar');
+                const findReplaceBarHeight = findReplaceBar && findReplaceBar.style.display !== 'none' ? findReplaceBar.offsetHeight : 0;
+                // --- End Include Find & Replace Bar Height ---
+                if (editorContainer && editorHeader && editorWrapper) {
+                    const headerHeight = editorHeader.offsetHeight || 0;
+                    // const statusBarHeight = statusBar.offsetHeight || 0; // Not used for height calc anymore
+                    // Subtract Find & Replace Bar height from available space
+                    const availableHeight = editorContainer.clientHeight - headerHeight - findReplaceBarHeight;
+                    editorWrapper.style.height = `${Math.max(availableHeight, 100)}px`;
+                }
+            });
+        }
+        document.addEventListener('DOMContentLoaded', adjustEditorHeight);
+        window.addEventListener('resize', adjustEditorHeight);
+        // Ensure adjustEditorHeight is called after relevant UI changes
+        const originalShowMainScreen = showMainScreen;
+        showMainScreen = function() {
+            originalShowMainScreen.apply(this, arguments);
+            setTimeout(adjustEditorHeight, 100);
+        };
+        const originalOpenDocumentWithDelta = openDocumentWithDelta;
+        openDocumentWithDelta = function(filename, deltaOps) {
+            originalOpenDocumentWithDelta.apply(this, arguments);
+            setTimeout(adjustEditorHeight, 50);
+        };
+        // --- End Responsive Adjustments ---
+
+        // --- Find and Replace Functions ---
+        function toggleFindReplaceBar(show = null) {
+            const bar = document.getElementById('find-replace-bar');
+            const isVisible = bar.style.display !== 'none';
+            const shouldShow = show === null ? !isVisible : show;
+
+            if (shouldShow) {
+                bar.style.display = 'flex';
+                document.getElementById('find-input').focus();
+                // performFind(); // Do NOT find matches when opened, wait for user action
+                clearFindHighlights(); // Ensure no highlights from previous sessions
+                findMatches = []; // Clear previous matches
+                currentMatchIndex = -1; // Reset index
+                updateFindResults(); // Clear results display
+            } else {
+                bar.style.display = 'none';
+                clearFindHighlights(); // Clear highlights when closed
+                findMatches = [];
+                currentMatchIndex = -1;
+                updateFindResults();
+            }
+            // Adjust editor height when bar visibility changes
+            adjustEditorHeight();
+        }
+
+        function performFind() {
+            const searchTerm = document.getElementById('find-input').value;
+            const matchCase = document.getElementById('match-case-checkbox').checked;
+            // Use Quill's getText for simplicity, though iterating Deltas is more robust for complex formats
+            const editorText = quill.getText();
+
+            findMatches = [];
+            currentMatchIndex = -1;
+
+            if (!searchTerm) {
+                clearFindHighlights();
+                updateFindResults();
+                return;
+            }
+
+            const flags = matchCase ? 'g' : 'gi';
+            const regex = new RegExp(escapeRegExp(searchTerm), flags);
+            let match;
+
+            // Find all matches and store their index and length
+            while ((match = regex.exec(editorText)) !== null) {
+                findMatches.push({
+                    index: match.index,
+                    length: match[0].length
+                });
+                // Avoid infinite loop with zero-length matches
+                if (match.index === regex.lastIndex) {
+                    regex.lastIndex++;
+                }
+            }
+
+            updateFindResults();
+            if (findMatches.length > 0) {
+                currentMatchIndex = 0;
+                highlightMatch(currentMatchIndex);
+            } else {
+                clearFindHighlights();
+            }
+        }
+
+        // Helper function to escape special regex characters
+        function escapeRegExp(string) {
+            return string.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); // $& means the whole matched string
+        }
+
+        function updateFindResults() {
+            const resultsElement = document.getElementById('find-results');
+            if (resultsElement) {
+                if (findMatches.length === 0) {
+                    resultsElement.textContent = 'No results';
+                } else {
+                    // Display 1-based index for user
+                    resultsElement.textContent = `${currentMatchIndex + 1} of ${findMatches.length}`;
+                }
+            }
+        }
+
+        function clearFindHighlights() {
+            if (quill) {
+                quill.formatText(0, quill.getLength(), 'background', false);
+            }
+        }
+
+        function clearFindHighlightsAndResetIndex() {
+            clearFindHighlights();
+            currentMatchIndex = -1;
+            updateFindResults();
+        }
+
+        function highlightMatch(index) {
+            if (index < 0 || index >= findMatches.length || !quill) return;
+
+            clearFindHighlights(); // Clear previous highlights
+            const match = findMatches[index];
+            // Apply a yellow background highlight using Quill's formatText
+            quill.formatText(match.index, match.length, 'background', '#ffff00'); // Yellow highlight
+            // Scroll to and select the match to make it visible
+            quill.setSelection(match.index, match.length);
+            currentMatchIndex = index;
+            updateFindResults();
+        }
+
+        function goToNextMatch() {
+            if (findMatches.length === 0) return;
+            currentMatchIndex = (currentMatchIndex + 1) % findMatches.length;
+            highlightMatch(currentMatchIndex);
+        }
+
+        function goToPrevMatch() {
+            if (findMatches.length === 0) return;
+            // Handle wrapping around to the end correctly
+            currentMatchIndex = (currentMatchIndex - 1 + findMatches.length) % findMatches.length;
+            highlightMatch(currentMatchIndex);
+        }
+
+        function replaceCurrentMatch() {
+            // Ensure a match is selected
+            if (currentMatchIndex < 0 || currentMatchIndex >= findMatches.length || !quill) {
+                showNotification('No occurrence selected to replace.', true);
+                return;
+            }
+
+            const match = findMatches[currentMatchIndex];
+            // Get the replacement text from the input field
+            const replaceTerm = document.getElementById('replace-input').value || '';
+
+            // --- Perform the replacement using Quill's API ---
+            // 1. Delete the text of the current match
+            quill.deleteText(match.index, match.length);
+            // 2. Insert the replacement text at the same position
+            if (replaceTerm) {
+                quill.insertText(match.index, replaceTerm);
+            }
+            // 3. Set the cursor/selection after the newly inserted text
+            quill.setSelection(match.index + replaceTerm.length);
+
+            // --- Update local state ---
+            // Because we used Quill's direct API (deleteText, insertText), the 'text-change' event
+            // will be triggered. This event listener (setup in showMainScreen) will automatically
+            // capture the change, convert it to a Delta, and send it to the server.
+            // Therefore, we don't need to manually emit an 'edit' event here.
+
+            // Re-perform the find to update matches and indices after the replacement
+            // A more efficient way would be to adjust indices, but re-running find is simpler and robust.
+            setTimeout(() => { // Give time for the text-change event to process
+                 performFind();
+                 // Try to keep the selection near the same logical position
+                 if (findMatches.length > 0) {
+                      // Find the match closest to the original index
+                      let newIndex = findMatches.findIndex(m => m.index >= match.index);
+                      if (newIndex === -1) newIndex = 0; // Wrap to beginning if not found (e.g., replaced last match)
+                      currentMatchIndex = newIndex;
+                      highlightMatch(currentMatchIndex);
+                 } else {
+                      // If no matches left, clear state
+                      currentMatchIndex = -1;
+                      updateFindResults();
+                 }
+            }, 10); // Small delay
+        }
+
+        function replaceAllMatches() {
+            const replaceTerm = document.getElementById('replace-input').value || '';
+            if (findMatches.length === 0) {
+                showNotification('No text to replace.', true);
+                return;
+            }
+
+            // --- Create a single Delta for all replacements ---
+            // Using a single Delta is important for correctness and efficiency when applying
+            // multiple changes. It ensures indices are adjusted correctly as operations are applied.
+            let delta = new Quill.imports.delta(); // Start with an empty Delta
+            let offsetAdjustment = 0; // Tracks how indices shift due to previous ops
+            const replaceLength = replaceTerm.length;
+
+            // To avoid index shifting issues, process matches from the end of the document backwards.
+            // Sorting by descending index achieves this.
+            const sortedMatches = [...findMatches].sort((a, b) => b.index - a.index);
+
+            sortedMatches.forEach(match => {
+                // Adjust the index based on previous operations
+                const adjustedIndex = match.index + offsetAdjustment;
+
+                // Compose the deletion operation into our Delta
+                // retain(adjustedIndex): Move to the correct position
+                // delete(match.length): Remove the matched text
+                delta = delta.compose(new Quill.imports.delta().retain(adjustedIndex).delete(match.length));
+
+                // Compose the insertion operation into our Delta
+                if (replaceTerm) {
+                    // retain(adjustedIndex): We are now at the correct position after deletion
+                    // insert(replaceTerm): Add the new text
+                    delta = delta.compose(new Quill.imports.delta().retain(adjustedIndex).insert(replaceTerm));
+                }
+
+                // Update the offset adjustment for subsequent operations
+                // The net change in document length is (replaceLength - match.length)
+                offsetAdjustment += (replaceLength - match.length);
+            });
+
+            // Apply the composed delta containing all replace operations
+            if (delta.ops.length > 0) {
+                // Use 'user' source so the text-change event is triggered, which will send the delta to the server.
+                quill.updateContents(delta, 'user');
+                showNotification(`"${document.getElementById('find-input').value}" replaced with "${replaceTerm}" (${findMatches.length} occurrences).`);
+                // Clear Find & Replace state after replacement
+                findMatches = [];
+                currentMatchIndex = -1;
+                clearFindHighlights();
+                updateFindResults();
+            } else {
+                showNotification('Nothing to replace.', true);
+            }
+        }
+        // --- End Find and Replace Functions ---
+
+    </script>
+</body>
+</html>

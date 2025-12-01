@@ -1,0 +1,103 @@
+{
+  "default_role": "guest",
+  "62c20bbceda3e949adf797061a96c74f7a7373b44ce367b4a5900bee447c25d7": {
+    "role": "owner",
+    "default_username": "slime staff"
+  },
+  "4b34dc1c091c041e0f03ec6157efefd8f4a483dc6892c3cca8e08334c61d9f0e": {
+    "role": "guest",
+    "default_username": "Test"
+  },
+  "6ed08d79c462332c97f435fc0a1989ccff5a2d501a7dc832a889f93797da6e60": {
+    "role": "guest",
+    "default_username": "Pão Alves 2"
+  },
+  "f58ad13334cffa8aba738280d794dcbb6393ffdce0629f3f9c34f3cf6e5b8316": {
+    "role": "admin",
+    "default_username": "Jan"
+  },
+  "6c1beff0d34ff5a27422bff00d75463ac875eb8efaa8e0f4d8912b604938bf23": {
+    "role": "admin",
+    "default_username": "Jan"
+  },
+  "37369e9aa137946eb97d1a262f44ff41dda51579d15b6674f0e1229ed8195198": {
+    "role": "admin",
+    "default_username": "Jan"
+  },
+  "799d3651ad8e3e8935c20ca7eb07f5a7cd929b2bcb3b90825d8423bf14fbdfd6": {
+    "role": "owner",
+    "default_username": "Slime Staff"
+  },
+  "33ed70028595533d31d4849b61a64cabbaaf64fd6aeb03f7a3b45b63fca7769d": {
+    "role": "guest",
+    "default_username": "Jan"
+  },
+  "db0d694f55270886298b5fb921a50e7c8c09bfa47ec2027503efbaaa101a2784": {
+    "role": "guest",
+    "default_username": "PC do trabalho"
+  },
+  "f9fbe6280057fc3a6a90a4d4dac7e2091f4105f68f8f612938976fbc0ee85f73": {
+    "role": "admin",
+    "default_username": "Incrivel"
+  },
+  "2b8dd8e4319c9e1c96a9c6d30bb995ce52106f74ead2524e5df8f435a0724b97": {
+    "role": "guest",
+    "default_username": "PC do trabalho"
+  },
+  "81d92b6ec2c135f0c5e85c0dbe1892ce4a26a2404e8b04b260c98f6f48c785fa": {
+    "role": "admin",
+    "default_username": "Jan"
+  },
+  "0837b581d9760804182b9a95cdda5e9713df72e8d66174d4ddae217409a01e6f": {
+    "role": "admin",
+    "default_username": "Jan"
+  },
+  "b5aafff7048a725609420cf17a1dac6dd01da5560dd687fa3f45c6052a5f750e": {
+    "role": "guest",
+    "default_username": "Pão"
+  },
+  "dc3dd9b620d0ad678f6fd88b9699e9837a8170f3d35cf825c11db95e5c3d41df": {
+    "role": "admin",
+    "default_username": "Jan"
+  },
+  "546e044d7f2d42054bc361f52f124bc62094ef1bd371fc342908006d433ed3f2": {
+    "role": "guest",
+    "default_username": "Jan"
+  },
+  "9177f17ce701f4656abcdf606537a8ceda31fc966cf45793e846b2ee12ba62d2": {
+    "role": "guest",
+    "default_username": "PC do trabalho"
+  },
+  "7f7120ab740c7a1d40abba5df58ebd52d9aa9e73f3c6c9300adeefcbed28c6df": {
+    "role": "guest",
+    "default_username": "slime staff"
+  },
+  "67da91b0d36ce809d09dbf10a9f8dc58d5b202deb45df7f47bba7a2a7fc231e8": {
+    "role": "admin",
+    "default_username": "Jan"
+  },
+  "403f06a4c7712613f5c23a7e86e1bc643a342476aec062de58a259863560bd1d": {
+    "role": "admin",
+    "default_username": "Jan"
+  },
+  "2088d341deee75f557fd03be3973d628411b1cd80dce80a4743df338f278e427": {
+    "role": "admin",
+    "default_username": "Jan"
+  },
+  "87f39d7d78bd9640f4e26fdb8a4f295d890b077ca039080471a0a4c836cd54d0": {
+    "role": "admin",
+    "default_username": "Jan"
+  },
+  "6a9fe030171522f36e59b29a8d122d1a6a36f23a6796348c74db49a2ec16e1e6": {
+    "role": "admin",
+    "default_username": "Jan"
+  },
+  "311dabeb77cd99829d4880ea2d218cc0eff08f9026808390992114f9acb8c087": {
+    "role": "admin",
+    "default_username": "Jan"
+  },
+  "58910c01a77df434496b25af6a891c96147904425f6d6da8a881d4f571f9c1c8": {
+    "role": "admin",
+    "default_username": "Jan"
+  }
+}
